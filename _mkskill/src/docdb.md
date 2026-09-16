@@ -28,6 +28,10 @@ re-sorted across arguments, a file matched by an earlier argument is
 discarded when a later one matches it again, and a pattern matching nothing
 only warns. Put the C/C++ sources before the `.ch` headers, so the
 annotations a header adds to an existing topic land after its main content.
+Within one argument the files sort by name, with one rule on top: the file
+named after its folder goes first among its siblings (`cpu-count/cpu-count.prg`
+before `cpu-count/util.prg`), so a topic continued across the files of a
+folder opens with the file that holds its header.
 
 Compilation is **multi-pass and append-only per source**: a pass registers
 its file, deletes everything that file contributed before, and inserts it

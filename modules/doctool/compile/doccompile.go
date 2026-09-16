@@ -298,8 +298,12 @@ func Compile(dbPath, root string, paths []string, log func(string)) (int, error)
 // .cpp .c .h .hpp at the top level, .prg .ch anywhere below, C first and .ch
 // last - the CLI convenience). The order of the arguments is the document
 // order: nothing is re-sorted across them, and a file already taken by an
-// earlier argument is discarded. A pattern matching nothing is reported
-// through warn (when nil, it is an error).
+// earlier argument is discarded. Within one argument the files sort by name,
+// with one rule on top: the file named after its folder goes first among its
+// siblings (cpu-count/cpu-count.prg before cpu-count/util.prg), so a topic
+// continued across the files of a folder opens with the file that holds its
+// header. A pattern matching nothing is reported through warn (when nil, it
+// is an error).
 func ExpandSources(args []string, warn func(string)) ([]string, error) {
 	var out []string
 	seen := map[string]bool{}
@@ -344,6 +348,12 @@ func ExpandSources(args []string, warn func(string)) ([]string, error) {
 			continue
 		}
 		sort.SliceStable(files, func(i, j int) bool {
+			if a, b := strings.ToLower(filepath.Dir(files[i])), strings.ToLower(filepath.Dir(files[j])); a != b {
+				return a < b
+			}
+			if a, b := namedAfterFolder(files[i]), namedAfterFolder(files[j]); a != b {
+				return a
+			}
 			return strings.ToLower(files[i]) < strings.ToLower(files[j])
 		})
 		for _, f := range files {
@@ -354,6 +364,14 @@ func ExpandSources(args []string, warn func(string)) ([]string, error) {
 }
 
 func isCh(p string) bool { return strings.EqualFold(filepath.Ext(p), ".ch") }
+
+// namedAfterFolder reports whether p is the file named after its folder -
+// cpu-count/cpu-count.prg - the main file of an example, which goes first
+// among its siblings.
+func namedAfterFolder(p string) bool {
+	base := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
+	return strings.EqualFold(base, filepath.Base(filepath.Dir(p)))
+}
 
 func dirSources(dir string) ([]string, error) {
 	var names []string
@@ -379,6 +397,12 @@ func dirSources(dir string) ([]string, error) {
 		ci, cj := isCh(names[i]), isCh(names[j])
 		if ci != cj {
 			return !ci
+		}
+		if a, b := filepath.Dir(names[i]), filepath.Dir(names[j]); a != b {
+			return a < b
+		}
+		if a, b := namedAfterFolder(names[i]), namedAfterFolder(names[j]); a != b {
+			return a
 		}
 		return names[i] < names[j]
 	})

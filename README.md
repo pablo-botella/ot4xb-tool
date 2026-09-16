@@ -93,7 +93,7 @@ keys, in this fixed order:
 | `def2lib20` | `def2lib20` on the given `.def` |
 | `artefacts` | the artefacts module (release file layout); a content item with `"clean_doc_comments": true` packs the clean projection of every source carrying `/*{{ }}*/` blocks (what `srcsplit -code` would write), so a release zip ships sources without the documentation; a content item with `"tree": "<folder>"` packs that folder's whole subtree under `out`, every file under its relative path, where `in` lands files flat |
 | `srcsplit` | `srcsplit` over `in` (file, glob or directory): the code projection to `code` and/or the doc projection to `doc` (`*` = the source base name, or its path under `in` with `"recurse": true`, which also walks the subfolders of a directory `in`); `force` overwrites, `bak` keeps a `.bak` |
-| `docs` | the documentation: with `doc_tool` (a `.doc-tool` file, see that section) the sources, database and kinds come from the file; otherwise `src` (a pattern or an ordered list of patterns - the list order is the document order, a file matched twice counts once, `*.*` is every file of a folder, a pattern matching nothing warns) and `db` are required and `root` (default: the tool dir) is the project root. The sources are compiled, resolved and rendered into `out`; `clean` (default true) removes the database and the output folder first; broken references are warnings, `strict` makes them an error |
+| `docs` | the documentation: with `doc_tool` (a `.doc-tool` file, see that section) the sources, database and kinds come from the file; otherwise `src` (a pattern or an ordered list of patterns - the list order is the document order, within a pattern the file named after its folder goes first and the rest sort by name, a file matched twice counts once, `*.*` is every file of a folder, a pattern matching nothing warns) and `db` are required and `root` (default: the tool dir) is the project root. The sources are compiled, resolved and rendered into `out`; `clean` (default true) removes the database and the output folder first; broken references are warnings, `strict` makes them an error |
 | *(composite)* | `cleanup.before` (delete files), then `xbmac2h`, then `copy` |
 
 The documentation is built when and how the JSON says. An entry of its own,
@@ -909,6 +909,10 @@ re-sorted across arguments, a file matched by an earlier argument is
 discarded when a later one matches it again, and a pattern matching nothing
 only warns. Put the C/C++ sources before the `.ch` headers, so the
 annotations a header adds to an existing topic land after its main content.
+Within one argument the files sort by name, with one rule on top: the file
+named after its folder goes first among its siblings (`cpu-count/cpu-count.prg`
+before `cpu-count/util.prg`), so a topic continued across the files of a
+folder opens with the file that holds its header.
 
 Compilation is **multi-pass and append-only per source**: a pass registers
 its file, deletes everything that file contributed before, and inserts it
