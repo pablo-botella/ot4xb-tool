@@ -47,7 +47,8 @@ fails for that file and nothing is written; `-bak` keeps the previous bytes in
 
 ### The split, line endings and encoding
 
-A doc block occupies whole lines, from its `/*{{` line to its `}}*/` line;
+A doc block goes from its `/*{{` to its `}}*/`. Code sharing a line with a
+block stays in the clean projection, and a line with nothing else goes away;
 ordinary `/* */` comments are kept in the clean projection. The source is
 read line by line and any line ending is accepted; the outputs are **always
 written CRLF** (a source that was not CRLF-code gets a warning, `N line(s)

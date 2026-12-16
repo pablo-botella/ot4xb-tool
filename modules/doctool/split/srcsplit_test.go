@@ -52,6 +52,48 @@ func TestStripAndExtract(t *testing.T) {
 	}
 }
 
+// TestStripKeepsCode: code sharing a line with a doc block is never lost.
+func TestStripKeepsCode(t *testing.T) {
+	src := crlf(
+		"switch( n )",
+		"{",
+		"   case 1: { return; }   /*{{|note: - one }}*/",
+		"   /*{{|note: alone }}*/",
+		"   /*{{before}}*/ case 2: { return; }",
+		"   case 3: /*{{a}}*/{ return; }/*{{b}}*/",
+		"   x = 1; /*{{|desc: several",
+		"   lines }}*/ y = 2;",
+		"   #define A \\",
+		"   b /*{{c}}*/ \\",
+		"   /* ordinary */",
+		"}",
+	)
+	want := crlf(
+		"switch( n )",
+		"{",
+		"   case 1: { return; }",
+		" case 2: { return; }",
+		"   case 3: { return; }",
+		"   x = 1; y = 2;",
+		"   #define A \\",
+		"   b \\",
+		"   /* ordinary */",
+		"}",
+	)
+	got, doc := Strip(src)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("strip:\n got %q\nwant %q", got, want)
+	}
+	if doc != 7 {
+		t.Fatalf("docLines = %d, want 7", doc)
+	}
+	// A block that never closes is doc up to the end; the code before it stays.
+	got, _ = Strip(crlf("a; /*{{open", "b;"))
+	if !bytes.Equal(got, crlf("a;")) {
+		t.Fatalf("unclosed block: %q", got)
+	}
+}
+
 func TestEncode1252(t *testing.T) {
 	// em-dash U+2014 -> 0x97, e-acute U+00E9 -> 0xE9, ASCII unchanged.
 	got, err := encode1252("a—éb")

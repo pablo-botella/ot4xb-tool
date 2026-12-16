@@ -163,8 +163,10 @@ func isDoc(line []byte) bool { return bytes.Contains(line, []byte("/*{{")) }
 func isDocEnd(line []byte) bool { return bytes.Contains(line, []byte("}}*/")) }
 
 // Strip returns src without its /*{{ ... }}*/ doc blocks (the .ch projection).
-// A doc block occupies whole lines, from the "/*{{" line to the "}}*/" line
-// (inclusive); ordinary /* */ comments (not opened with "/*{{") are kept.
+// A doc block goes from its "/*{{" to its "}}*/". A line left blank by the
+// removal goes away with it; code sharing a line with a block, before or after
+// it, is kept. Ordinary /* */ comments (not opened with "/*{{") are kept.
+// docLines counts the lines that carried doc.
 // Lines are read with linereader (any of CR, LF, CRLF ends a line) and always
 // re-joined with CRLF; the trailing CRLF is restored only when the source ended
 // in a terminator, so a CRLF-clean source round-trips byte for byte.
@@ -172,21 +174,57 @@ func Strip(src []byte) (out []byte, docLines int) {
 	lines, endsWithEol, _ := splitLines(src)
 	kept := make([][]byte, 0, len(lines))
 	for i := 0; i < len(lines); i++ {
-		if isDoc(lines[i]) {
-			for i < len(lines) && !isDocEnd(lines[i]) {
-				i++
-				docLines++
-			}
-			docLines++ // the closing line (or a single-line marker)
+		if !isDoc(lines[i]) {
+			kept = append(kept, lines[i])
 			continue
 		}
-		kept = append(kept, lines[i])
+		docLines++
+		var code []byte // what the line keeps once its doc blocks are out
+		rest := lines[i]
+		for {
+			open := bytes.Index(rest, []byte("/*{{"))
+			if open < 0 {
+				code = joinCode(code, rest)
+				break
+			}
+			code = joinCode(code, rest[:open])
+			rest = rest[open+len("/*{{"):]
+			end := bytes.Index(rest, []byte("}}*/"))
+			for end < 0 && i+1 < len(lines) {
+				i++
+				docLines++
+				rest = lines[i]
+				end = bytes.Index(rest, []byte("}}*/"))
+			}
+			if end < 0 {
+				break // never closed: doc up to the end of the source
+			}
+			rest = rest[end+len("}}*/"):]
+		}
+		if len(code) > 0 {
+			kept = append(kept, code)
+		}
 	}
 	out = bytes.Join(kept, []byte("\r\n"))
 	if endsWithEol && len(kept) > 0 {
 		out = append(out, '\r', '\n')
 	}
 	return out, docLines
+}
+
+// joinCode appends to code the text found next to a doc block. Blank text adds
+// nothing, the blanks that separated the code from the block go away, and two
+// pieces of code never end up glued together: a comment counts as a space.
+func joinCode(code, text []byte) []byte {
+	text = bytes.TrimRight(text, " \t")
+	if len(text) == 0 {
+		return code
+	}
+	if len(code) == 0 {
+		return bytes.Clone(text)
+	}
+	code = append(code, ' ')
+	return append(code, bytes.TrimLeft(text, " \t")...)
 }
 
 // Code is the clean projection of a source as bytes: Strip, then the
